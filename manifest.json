@@ -1,0 +1,13 @@
+{
+  "name": "Trinity Surfer",
+  "short_name": "Trinity",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#060212",
+  "theme_color": "#060212",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
