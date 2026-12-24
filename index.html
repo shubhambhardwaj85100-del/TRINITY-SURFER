@@ -1,0 +1,384 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRINITY-SURFER | 3D Cyberpunk Endless Runner</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Orbitron & Rajdhani -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Optional Razorpay Checkout SDK (used when razorpayKeyId is set in Admin Config) -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
+  <!-- Safe Firebase Module Bridge (works standalone/offline if firebase-config.js is missing) -->
+  <script type="module">
+    try {
+      await import('./firebase-config.js');
+    } catch (err) {
+      console.info('[TRINITY-SURFER] Running in standalone/offline mode (firebase-config.js not loaded).');
+    }
+  </script>
+  <style>
+    :root {
+      --neon-cyan: #00f0ff;
+      --neon-magenta: #ff00aa;
+      --neon-gold: #ffe600;
+      --bg-dark: #060212;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Rajdhani', sans-serif;
+      color: #ffffff;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
+      background-size: 100% 4px;
+      opacity: 0.35;
+    }
+
+    .font-cyber { font-family: 'Orbitron', sans-serif; }
+
+    .neon-text-cyan {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.8), 0 0 20px rgba(0, 240, 255, 0.45);
+    }
+
+    .neon-text-magenta {
+      color: var(--neon-magenta);
+      text-shadow: 0 0 8px rgba(255, 0, 170, 0.8), 0 0 20px rgba(255, 0, 170, 0.45);
+    }
+
+    .neon-title {
+      background: linear-gradient(180deg, #ffffff 0%, #00f0ff 48%, #ff00aa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 18px rgba(0, 240, 255, 0.55));
+    }
+
+    .cyber-panel {
+      background: rgba(10, 6, 26, 0.86);
+      border: 1px solid rgba(0, 240, 255, 0.38);
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.16), inset 0 0 16px rgba(255, 0, 170, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .cyber-btn {
+      position: relative;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(255, 0, 170, 0.32));
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.45), inset 0 0 12px rgba(0, 240, 255, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+    }
+    .cyber-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 28px rgba(255, 0, 170, 0.7), inset 0 0 18px rgba(255, 0, 170, 0.35);
+      border-color: var(--neon-magenta);
+    }
+    .cyber-btn:active { transform: scale(0.96); }
+
+    .cyber-btn-gold {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.28), rgba(255, 115, 0, 0.35));
+      border: 2px solid #ffe600;
+      box-shadow: 0 0 18px rgba(255, 230, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cyber-btn-gold:hover {
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 0 24px rgba(255, 230, 0, 0.75);
+    }
+
+    .cyber-btn-green {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.42));
+      border: 2px solid #10b981;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .cyber-btn-green:active { transform: scale(0.97); }
+
+    .touch-pad-btn {
+      background: rgba(8, 12, 28, 0.52);
+      border: 1.5px solid rgba(0, 240, 255, 0.45);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
+      backdrop-filter: blur(4px);
+      transition: background 0.1s ease, transform 0.1s ease;
+    }
+    .touch-pad-btn:active {
+      background: rgba(0, 240, 255, 0.38);
+      transform: scale(0.92);
+    }
+
+    .scrollable-modal {
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overflow-y: auto;
+    }
+    .scrollable-modal * {
+      touch-action: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .scrollable-modal button, .scrollable-modal label {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .animate-pulse-glow { animation: pulseGlow 2.2s ease-in-out infinite; }
+
+    @keyframes hitFlash {
+      0% { background-color: rgba(255, 0, 85, 0.55); }
+      100% { background-color: rgba(255, 0, 85, 0); }
+    }
+    .flash-damage { animation: hitFlash 0.35s ease-out forwards; }
+
+    @keyframes shieldFlash {
+      0% { background-color: rgba(0, 240, 255, 0.45); }
+      100% { background-color: rgba(0, 240, 255, 0); }
+    }
+    .flash-shield { animation: shieldFlash 0.4s ease-out forwards; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(7, 3, 18, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.4); border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <!-- Invisible reCAPTCHA mount for Firebase Phone Auth -->
+  <div id="recaptcha-container" class="hidden"></div>
+
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+  <div class="scanlines"></div>
+  <div id="flash-overlay" class="fixed inset-0 z-10 pointer-events-none"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[140] hidden px-5 py-2.5 rounded-xl cyber-panel border-cyan-400 text-xs sm:text-sm font-cyber tracking-wider text-white shadow-2xl pointer-events-none text-center max-w-[92vw]">
+    Notification
+  </div>
+
+  <!-- STICKY BOTTOM BANNER AD SLOT -->
+  <div id="banner-ad-slot" class="fixed bottom-0 left-0 right-0 z-[25] h-[52px] bg-[#0b071c]/95 border-t border-cyan-500/40 flex items-center justify-between px-3 sm:px-6 backdrop-blur-md">
+    <div class="flex items-center gap-2.5 overflow-hidden">
+      <span class="px-1.5 py-0.5 rounded bg-yellow-400 text-black font-cyber text-[9px] font-bold tracking-wider shrink-0">AD</span>
+      <div class="truncate">
+        <div class="text-xs font-bold text-white leading-tight truncate">CyberCloud Gaming — Play 100+ 3D Games Instantly</div>
+        <div class="text-[10px] text-cyan-300/80 leading-tight truncate">AdMob Banner Slot • Remove with No-Ads Pass</div>
+      </div>
+    </div>
+    <button id="btn-banner-remove" class="shrink-0 ml-2 px-2.5 py-1 rounded-lg bg-pink-500/20 border border-pink-400/60 text-[10px] font-cyber text-pink-200 hover:bg-pink-500/40 cursor-pointer">
+      NO ADS ₹149
+    </button>
+  </div>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between p-3 sm:p-5 pb-[62px]">
+    <div class="flex items-start justify-between gap-2 w-full">
+      <div class="cyber-panel rounded-xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-3 sm:gap-5">
+        <div>
+          <div class="text-[10px] tracking-[0.2em] text-cyan-300 uppercase">Score</div>
+          <div id="hud-score" class="font-cyber text-lg sm:text-2xl font-bold neon-text-cyan leading-tight">0</div>
+        </div>
+        <div class="h-7 w-[1px] bg-cyan-500/30"></div>
+        <div>
+          <div class="text-[10px] tracking-[0.2em] text-pink-300 uppercase">Dist</div>
+          <div id="hud-dist" class="font-cyber text-sm sm:text-xl font-bold text-white leading-tight">0m</div>
+        </div>
+        <div class="hidden sm:block h-7 w-[1px] bg-cyan-500/30"></div>
+        <div class="hidden sm:block">
+          <div class="text-[10px] tracking-[0.2em] text-yellow-300 uppercase">Best</div>
+          <div id="hud-best" class="font-cyber text-sm sm:text-lg font-bold text-yellow-300 leading-tight">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end gap-2">
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <div class="cyber-panel rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#ffe600]"></span>
+              <span id="hud-coins" class="font-cyber text-sm sm:text-lg font-bold text-yellow-200">0</span>
+            </div>
+            <div class="h-5 w-[1px] bg-cyan-500/30"></div>
+            <div id="hud-mult" class="font-cyber text-xs sm:text-base font-bold neon-text-magenta">1.0x</div>
+          </div>
+
+          <button id="btn-mute" aria-label="Toggle Sound" class="cyber-panel rounded-xl p-2 text-cyan-300 hover:text-white active:scale-95 transition cursor-pointer">
+            <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+            </svg>
+            <svg id="icon-sound-off" class="w-5 h-5 hidden text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+            </svg>
+          </button>
+
+          <button id="btn-pause" aria-label="Pause Game" class="cyber-panel rounded-xl p-2 text-cyan-300 hover:text-white active:scale-95 transition cursor-pointer">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap justify-end items-center gap-1.5">
+          <div id="badge-2x-event" class="hidden cyber-panel border-yellow-400/90 rounded-lg px-2 py-0.5 text-[10px] font-cyber text-yellow-300 tracking-wider">2X EVENT</div>
+          <div id="badge-shield" class="hidden cyber-panel border-cyan-400/80 rounded-lg px-2.5 py-0.5 text-xs font-cyber text-cyan-300 tracking-wider">SHIELD <span id="shield-timer"></span></div>
+          <div id="badge-magnet" class="hidden cyber-panel border-fuchsia-400/80 rounded-lg px-2.5 py-0.5 text-xs font-cyber text-fuchsia-300 tracking-wider">MAGNET <span id="magnet-timer">0s</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touch-controls" class="flex items-end justify-between w-full pb-2 pointer-events-auto opacity-85">
+      <div class="flex items-center gap-2">
+        <button id="t-left" aria-label="Move Left" class="touch-pad-btn w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-cyan-300">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <button id="t-right" aria-label="Move Right" class="touch-pad-btn w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-cyan-300">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
+      <button id="t-hover" aria-label="Activate Shield Hoverboard" class="touch-pad-btn px-3 py-2 rounded-xl text-[10px] font-cyber text-yellow-300 border-yellow-400/60">
+        BOARD (<span id="hud-boards">0</span>)
+      </button>
+      <div class="flex items-center gap-2">
+        <button id="t-down" aria-label="Slide" class="touch-pad-btn w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-pink-400 border-pink-400/50">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        </button>
+        <button id="t-up" aria-label="Jump" class="touch-pad-btn w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-cyan-300">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" /></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-4 pb-[68px] bg-gradient-to-b from-[#060212]/50 via-[#0d0522]/40 to-[#060212]/80">
+    <div class="fixed top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-open-profile" class="cyber-panel rounded-full px-3 py-1.5 flex items-center gap-2 hover:border-cyan-300 transition cursor-pointer">
+          <span class="w-5 h-5 rounded-full bg-gradient-to-br from-cyan-400 to-pink-500 flex items-center justify-center text-[10px] font-cyber font-bold" id="profile-avatar">G</span>
+          <span id="profile-name" class="text-xs font-bold text-white max-w-[90px] truncate">Guest</span>
+        </button>
+        <button id="btn-open-store-top" class="cyber-panel rounded-full px-3 py-1.5 flex items-center gap-1.5 hover:border-yellow-300 transition cursor-pointer">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#ffe600]"></span>
+          <span id="start-wallet" class="font-cyber text-xs sm:text-sm font-bold text-yellow-200">0</span>
+          <span class="text-[11px] font-bold text-green-400">+</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-open-admin" title="Admin Config (PIN: 1234)" class="cyber-panel rounded-full p-2 text-cyan-400/80 hover:text-cyan-200 hover:border-cyan-300 transition relative cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span id="admin-pending-dot" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-yellow-400 text-black text-[9px] font-bold flex items-center justify-center">!</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center text-center max-w-lg w-full">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="text-[10px] sm:text-xs font-cyber tracking-[0.35em] text-cyan-300 uppercase opacity-90">Subway Cyber Grid v5.0</span>
+        <span id="start-event-pill" class="hidden px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-300 text-yellow-300 text-[10px] font-cyber tracking-wider animate-pulse">2X COINS LIVE</span>
+      </div>
+
+      <h1 id="game-title-tap" class="font-cyber text-4xl sm:text-6xl font-black tracking-wider neon-title leading-tight mb-1 animate-pulse-glow cursor-pointer">
+        TRINITY-SURFER
+      </h1>
+      <p class="text-xs sm:text-sm text-pink-200/90 tracking-widest uppercase mb-5">
+        3D Cyberpunk Endless Runner
+      </p>
+
+      <button id="btn-play" class="cyber-btn font-cyber text-xl sm:text-2xl font-extrabold tracking-[0.22em] text-white px-14 py-3.5 rounded-xl mb-4">
+        PLAY
+      </button>
+
+      <div class="grid grid-cols-3 gap-2 w-full max-w-sm mb-4">
+        <button id="btn-open-store" class="cyber-btn-gold rounded-xl px-2 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-cyber text-yellow-100">
+          <span>STORE ₹</span>
+        </button>
+        <button id="btn-open-shop" class="cyber-panel hover:border-cyan-300 rounded-xl px-2 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-cyber text-cyan-200 transition cursor-pointer">
+          <span>SKINS</span>
+        </button>
+        <button id="btn-open-missions" class="cyber-panel hover:border-pink-400 rounded-xl px-2 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-cyber text-pink-200 relative transition cursor-pointer">
+          <span>MISSIONS</span>
+          <span id="mission-dot" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-pink-500 border border-white animate-pulse"></span>
+        </button>
+      </div>
+
+      <div class="cyber-panel rounded-full px-5 py-1.5 mb-3 text-xs tracking-widest uppercase text-yellow-300 font-cyber">
+        Best Score: <span id="start-best">0</span>
+      </div>
+
+      <div class="text-[11px] text-cyan-100/75">
+        Swipe / Arrows to dodge trams • Double-tap or BOARD for Hoverboard Shield
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGIN MODAL (Google & Phone Number OTP +91) -->
+  <div id="login-modal" class="fixed inset-0 z-[60] hidden flex-col items-center justify-center p-4 bg-[#060212]/90 backdrop-blur-md">
+    <div class="cyber-panel rounded-2xl p-6 max-w-sm w-full border-cyan-400/60 relative">
+      <button id="btn-close-login" class="hidden absolute top-3 right-4 text-pink-300 hover:text-white text-2xl cursor-pointer">&times;</button>
+      <div class="text-center mb-5">
+        <div class="text-[10px] font-cyber tracking-[0.35em] text-cyan-300 uppercase mb-1">Player Account</div>
+        <h2 class="font-cyber text-2xl font-black neon-title tracking-wider">TRINITY-SURFER</h2>
+        <p class="text-xs text-white/70 mt-1">Sign in to sync coins, skins &amp; high score</p>
+      </div>
+
+      <button id="btn-login-google" class="w-full mb-3 py-3 px-4 rounded-xl bg-white text-gray-900 font-bold text-sm flex items-center justify-center gap-2.5 hover:bg-gray-100 active:scale-95 transition cursor-pointer shadow-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        Continue with Google
+      </button>
+
+      <div class="flex items-center gap-2 my-3 text-[10px] text-white/40 font-cyber uppercase">
+        <div class="flex-1 h-[1px] bg-white/15"></div>OR<div class="flex-1 h-[1px] bg-white/15"></div>
+      </div>
+
+      <div id="phone-step-1" class="space-y-2.5">
+        <div class="flex items-center gap-2 bg-black/50 border border-cyan-500/40 rounded-xl px-3 py-2">
+          <span class="text-sm font-cyber text-cyan-300">+91<
